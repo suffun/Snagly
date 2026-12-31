@@ -15,6 +15,7 @@ const SITE_PORT = Number(process.env.PORT || 3000);
 const allowedOrigins = new Set([
   `http://127.0.0.1:${SITE_PORT}`,
   `http://localhost:${SITE_PORT}`,
+  'https://snagly.snowfm.workers.dev',
   ...(process.env.WEB_ORIGIN ? [new URL(process.env.WEB_ORIGIN).origin] : []),
 ]);
 const downloadDirectory = resolve(process.env.VIDEO_DOWNLOAD_DIR || join(homedir(), 'Downloads'));
