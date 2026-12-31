@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafafa">
+  <meta name="description" content="Download a video from YouTube, X, Reddit, or Pinterest.">
+  <title>Video Downloader</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <div class="download-panel">
+      <h1>Video downloader<span>.</span></h1>
+      <p class="platforms">YouTube, X (Twitter), Reddit &amp; Pinterest</p>
+      <form id="download-form">
+        <label class="sr-only" for="video-url">Video link</label>
+        <input id="video-url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link" required maxlength="2048" aria-describedby="status">
+        <button type="submit" id="view-button" disabled>
+          <span id="button-label">View</span>
+        </button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="results" class="results" aria-labelledby="video-title" hidden>
+        <div class="video-heading">
+          <h2 id="video-title"></h2>
+          <p id="video-duration"></p>
+        </div>
+        <div class="compression-option">
+          <label for="compress-video"><input id="compress-video" type="checkbox" aria-describedby="compression-note"> Reduce video file size</label>
+          <p id="compression-note">High-quality HEVC compression on your device. Keeps the resolution, with possible slight quality loss. Enable to estimate sizes from short local samples. Estimates can take a few minutes and final sizes may differ. Long videos can take hours to compress. Requires an HEVC-compatible player.</p>
+        </div>
+        <ul id="formats" class="formats" aria-label="Available formats"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
