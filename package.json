@@ -1,0 +1,16 @@
+{
+  "name": "video-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node start.mjs",
+    "dev": "node start.mjs --watch",
+    "web": "node server.mjs",
+    "client": "node client-downloader.mjs",
+    "check": "node --check server.mjs && node --check client-downloader.mjs && node --check compress-video.mjs && node --check start.mjs && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
