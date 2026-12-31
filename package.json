@@ -8,9 +8,14 @@
     "dev": "node start.mjs --watch",
     "web": "node server.mjs",
     "client": "node client-downloader.mjs",
-    "check": "node --check server.mjs && node --check client-downloader.mjs && node --check compress-video.mjs && node --check start.mjs && node --check public/app.js"
+    "check": "node --check server.mjs && node --check client-downloader.mjs && node --check compress-video.mjs && node --check start.mjs && node --check public/app.js",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }
