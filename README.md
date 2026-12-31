@@ -2,6 +2,8 @@
 
 A minimal website for saving publicly accessible videos from YouTube, X (Twitter), Reddit, and Pinterest. Paste a link, select **View**, then choose a video format or MP3 audio. Use it for videos you have permission to save.
 
+Live website: https://snagly.snowfm.workers.dev
+
 The website serves static HTML, CSS and JavaScript. The companion downloader runs on your device and talks directly to the video platforms. Video files, temporary conversion files and the format cache stay on your device. Files are saved straight into your local Downloads folder without traveling through the website server.
 
 ## Run locally
