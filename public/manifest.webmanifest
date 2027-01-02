@@ -1,0 +1,9 @@
+{
+  "name":"Snagly Media Studio",
+  "short_name":"Snagly",
+  "start_url":"./",
+  "display":"standalone",
+  "theme_color":"#c4ebff",
+  "background_color":"#e6f9ff",
+  "icons":[{"src":"./crab.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}
