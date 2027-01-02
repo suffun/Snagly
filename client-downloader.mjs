@@ -1,8 +1,11 @@
 import { execFile, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, link, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import { copyFile, link, mkdir, mkdtemp, rm, stat, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
@@ -20,6 +23,23 @@ const allowedOrigins = new Set([
 ]);
 const downloadDirectory = resolve(process.env.VIDEO_DOWNLOAD_DIR || join(homedir(), 'Downloads'));
 const YT_DLP = process.env.YT_DLP_PATH || 'yt-dlp';
+let diagnostics;
+function checkTools() {
+  if (!diagnostics) {
+    const tools = [
+      ['yt-dlp', YT_DLP, '--version'],
+      ['ffmpeg', process.env.FFMPEG_PATH || 'ffmpeg', '-version'],
+      ['ffprobe', process.env.FFPROBE_PATH || 'ffprobe', '-version'],
+    ];
+    diagnostics = Promise.all(tools.map(async ([name, file, flag]) => {
+      try {
+        await execFileAsync(file, [flag], {timeout:4000, windowsHide:true});
+      } catch { return name; }
+    })).then(names => names.filter(Boolean));
+    setTimeout(() => { diagnostics = null; }, 5000).unref();
+  }
+  return diagnostics;
+}
 const MAX_JOBS = 3;
 const VIEW_LIFETIME = 15 * 60_000;
 const METADATA_LIFETIME = 5 * 60_000;
@@ -27,6 +47,7 @@ const MAX_VIEWS = 100;
 const MAX_METADATA_BYTES = 24 * 1024 * 1024;
 const QUALITY_TARGETS = [360, 480, 720, 1080];
 const MP3_BITRATE = 192;
+const GIF_SECONDS = 15;
 const fileTypes = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
@@ -126,7 +147,7 @@ function killProcess(child) {
 
 function explainFailure(output) {
   if (/ffmpeg|ffprobe/i.test(output)) {
-    return new DownloadError('The video needs FFmpeg. Install it on the server and try again.', 503);
+    return new DownloadError('The video needs FFmpeg. Install it on your device and try again.', 503);
   }
   if (/sign in|log in|login|private|age.restrict|members.only|not a bot|cookies/i.test(output)) {
     return new DownloadError('This video requires sign-in or cannot be accessed publicly.', 422);
@@ -171,15 +192,31 @@ function runYtDlp(job, url, signal, args, timeoutMs, outputLimit, metadata) {
     };
 
     child.stderr.setEncoding('utf8');
-    child.stderr.on('data', chunk => { output = (output + chunk).slice(-12000); });
+    function progressLine(line) {
+      if (line.startsWith('snagly:')) {
+        const [, received, total, estimate, eta, track, speed] = line.split(':');
+        const fraction = Number(received) / (Number(total) || Number(estimate));
+        job.progress = { stage: 'Downloading ' + (track || 'media'), fraction, eta: Number(eta), speed:Number(speed) };
+        return true;
+      }
+      return false;
+    }
+    createInterface({ input: child.stderr }).on('line', line => {
+      if (!progressLine(line)) output = (output + line + '\n').slice(-12000);
+    });
     child.stdout.setEncoding('utf8');
-    child.stdout.on('data', chunk => {
+    function collect(chunk) {
       if (stdout.length + chunk.length > outputLimit) {
         stop(new DownloadError('The video returned too much information.', 422));
         return;
       }
       stdout += chunk;
-    });
+    }
+    if (job.token) {
+      createInterface({ input: child.stdout }).on('line', line => {
+        if (!progressLine(line)) collect(line + '\n');
+      });
+    } else child.stdout.on('data', collect);
     if (metadata) {
       // yt-dlp may close stdin if the process ends before consuming the whole JSON.
       child.stdin.on('error', () => {});
@@ -187,7 +224,7 @@ function runYtDlp(job, url, signal, args, timeoutMs, outputLimit, metadata) {
     }
     child.once('error', error => {
       cleanup();
-      reject(error.code === 'ENOENT' ? new DownloadError('yt-dlp is missing. Install it on the server and try again.', 503) : error);
+      reject(error.code === 'ENOENT' ? new DownloadError('yt-dlp is missing. Install it on your device and try again.', 503) : error);
     });
     child.once('close', code => {
       cleanup();
@@ -210,9 +247,11 @@ function runDownloader(job, url, signal, option, metadata, sample) {
   ];
   if (option?.kind === 'audio') {
     args.push('--extract-audio', '--audio-format', 'mp3', '--audio-quality', `${MP3_BITRATE}K`);
-  } else {
+  } else if (option?.kind !== 'gif') {
     args.push('--merge-output-format', option?.extension || 'mp4/mkv');
   }
+  if (job.token) args.push('--progress', '--newline', '--progress-template',
+    'download:snagly:%(progress.downloaded_bytes)s:%(progress.total_bytes)s:%(progress.total_bytes_estimate)s:%(progress.eta)s:%(info.ext)s:%(progress.speed)s');
   if (sample) args.push('--download-sections', `*${sample.start}-${sample.end}`);
   return runYtDlp(job, url, signal, args, sample ? 90000 : 0, 65536, metadata);
 }
@@ -316,7 +355,37 @@ function makeOptions(info) {
     const bytes = duration > 0 ? Math.round(duration * MP3_BITRATE * 125) : null;
     options.push({ id: 'mp3', kind: 'audio', extension: 'mp3', label: 'MP3', bytes, selector: audio.format_id });
   }
+  const clip = options.find(item => item.kind === 'video' && Number.parseInt(item.label) <= 480)
+    || options.filter(item => item.kind === 'video').at(-1);
+  if (clip) {
+    options.push({
+      id: 'gif', kind: 'gif', extension: 'gif', label: 'GIF', bytes: null,
+      selector: clip.selector.split('+')[0], limit: GIF_SECONDS,
+    });
+  }
   return options;
+}
+
+async function encodeGif(source, signal, length, {fps=15, width=480, speed=1}={}) {
+  if (![8,12,15,20].includes(fps) || ![240,360,480,640].includes(width) || ![.5,1,2].includes(speed))
+    throw new DownloadError('Invalid GIF settings.');
+  const target = source.slice(0, -extname(source).length) + '.gif';
+  // Per-frame palettes avoid buffering the entire clip in memory.
+  const filter = `trim=duration=${length},setpts=(PTS-STARTPTS)/${speed},fps=${fps},scale='min(${width},iw)':'min(${width},ih)':force_original_aspect_ratio=decrease:flags=lanczos,` +
+    'split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=bayer';
+  try {
+    await execFileAsync(process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-nostdin', '-v', 'error', '-i', source, '-an', '-t', String(length/speed),
+      '-filter_complex', filter, '-loop', '0', target,
+    ], { signal, timeout: 90000 });
+    const { size } = await stat(target);
+    if (size < 32) throw new Error('Empty GIF');
+    return { source: target, bytes: size };
+  } catch (error) {
+    if (signal.aborted) throw new DownloadError('Download canceled.', 499);
+    if (error.code === 'ENOENT') throw new DownloadError('Install FFmpeg on your device to save GIFs.', 503);
+    throw new DownloadError('Could not create this GIF. Try an earlier start time or another clip.', 422);
+  }
 }
 
 function pruneViews() {
@@ -344,6 +413,7 @@ function saveView(url, info, options) {
   const now = Date.now();
   const response = {
     viewId: id, title: info.title || 'Video', duration: info.duration || null,
+    thumbnail: /^https:\/\/(?:[\w-]+\.)*(?:ytimg\.com|twimg\.com|redd\.it|pinimg\.com)\//i.test(info.thumbnail) ? info.thumbnail : null,
     options: options.map(({ selector, ...option }) => option),
   };
   views.set(id, {
@@ -401,6 +471,10 @@ async function removeJob(job) {
   }
 }
 
+function renamed(original, custom) {
+  const stem = String(custom || '').replace(/[^\p{L}\p{N} _-]/gu, '_').trim().slice(0,60);
+  return stem ? stem + extname(original) : original;
+}
 async function saveLocalFile(source, name) {
   await mkdir(downloadDirectory, { recursive: true });
   const extension = extname(name);
@@ -425,6 +499,85 @@ async function saveLocalFile(source, name) {
   throw new DownloadError('Too many files have the same name in your Downloads folder.', 409);
 }
 
+async function previewClip(req, res) {
+  const {viewId, start = 0} = await readJson(req);
+  pruneViews();
+  const view = views.get(viewId);
+  const clip = view?.options.find(item => item.kind === 'gif');
+  if (!clip || !Number.isSafeInteger(start) || start < 0 || start > 86400) throw new DownloadError('Preview unavailable.');
+  if (jobs.size >= MAX_JOBS) throw new DownloadError('Try previewing again shortly.', 503);
+  const job = { id:randomUUID() };
+  jobs.set(job.id, job);
+  const controller = new AbortController();
+  const {signal} = controller;
+  res.once('close', () => controller.abort());
+  try {
+    job.directory = await mkdtemp(join(tmpdir(), 'snagly-clip-'));
+    const video = view.options.find(o => o.kind === 'video' && o.selector.split('+')[0] === clip.selector);
+    const {stdout} = await runDownloader(job, view.url, signal, video || clip, view.metadata,
+      {start, end:Math.min(start + GIF_SECONDS, view.response.duration || Infinity)});
+    const name = basename(stdout.trim().split('\n').at(-1));
+    if (!fileTypes[extname(name)]) throw new Error();
+    const dest = join(job.directory, 'preview.mp4');
+    await execFileAsync(process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-nostdin','-v','error','-i',join(job.directory,name),'-t','15','-vf',
+      'scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2',
+      '-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-c:a','aac','-fs','12M',dest,
+    ], {signal,timeout:45000});
+    const bytes = await readFile(dest);
+    res.writeHead(200, {'Content-Type':'video/mp4','Content-Length':bytes.length});
+    res.end(bytes);
+  } catch {
+    throw new DownloadError('Could not load this clip. Downloads are still available.', 422);
+  } finally { await removeJob(job); }
+}
+
+function targetRate(target, duration) {
+  if (!target) return;
+  const rate = Math.floor(target * 8388608 * .97 / duration - 128000);
+  if (!Number.isFinite(rate) || rate < 64000 || rate > 200000000) throw new DownloadError('Choose a different target size.');
+  return rate;
+}
+
+function trackEncoding(job, duration) {
+  const started = Date.now();
+  job.progress = { stage: 'Compressing' };
+  return seconds => {
+    if (!(duration > 0 && seconds > 0)) return;
+    const fraction = seconds / duration;
+    job.progress = { stage: 'Compressing', fraction, eta: (Date.now() - started) / 1000 * (1 / fraction - 1) };
+  };
+}
+
+async function compressLocal(req, res) {
+  const length = Number(req.headers['content-length']);
+  if (!length || length > 8 * 1024 ** 3 || req.headers['content-type'] !== 'application/octet-stream') {
+    throw new DownloadError('Choose a video up to 8 GB.');
+  }
+  if (jobs.size >= MAX_JOBS) throw new DownloadError('The local downloader is busy.', 503);
+  const job = { id: randomUUID(), token: req.headers['x-job'], progress: { stage: 'Reading file' } };
+  jobs.set(job.id, job);
+  const controller = new AbortController();
+  res.once('close', () => controller.abort());
+  try {
+    job.directory = await mkdtemp(join(tmpdir(), 'snagly-local-'));
+    const source = join(job.directory, 'video');
+    await pipeline(req, createWriteStream(source), { signal: controller.signal });
+    const saved = await compressVideo(source, {
+      signal: controller.signal, localFile: true,
+      bitrate: targetRate(Number(req.headers['x-target']), Number(req.headers['x-duration'])),
+      onTime: trackEncoding(job, Number(req.headers['x-duration'])),
+      onProcess: child => { job.child = child; },
+    });
+    const fileName = saved.compression === 'compressed' ? await saveLocalFile(saved.source, renamed('Snagly-compressed.mp4',decodeURIComponent(req.headers['x-name'] || ''))) : null;
+    json(res, 200, { fileName, folder: basename(downloadDirectory), bytes: saved.bytes, originalBytes: length, compression: saved.compression });
+  } catch {
+    throw new DownloadError('Compression failed. Check FFmpeg, disk space and file compatibility.', 422);
+  } finally {
+    await removeJob(job);
+  }
+}
+
 async function prepareDownload(req, res) {
   const data = await readJson(req);
   if (data?.compress !== undefined && typeof data.compress !== 'boolean') {
@@ -433,6 +586,9 @@ async function prepareDownload(req, res) {
   let url;
   let option;
   let metadata;
+  let section;
+  let duration;
+  let gifLength;
   if (data?.viewId !== undefined || data?.optionId !== undefined) {
     pruneViews();
     const view = views.get(data?.viewId);
@@ -441,6 +597,26 @@ async function prepareDownload(req, res) {
     }
     option = view.options.find(item => item.id === data.optionId);
     if (!option) throw new DownloadError('Select an available download format.');
+    duration = view.response.duration;
+    if (data.trim && option.kind === 'video') {
+      const {start,end} = data.trim;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > (duration || 86400))
+        throw new DownloadError('Choose a valid video interval.');
+      section = {start,end};
+      duration = end-start;
+    }
+    if (option.kind === 'gif') {
+      const start = data.start ?? 0;
+      const duration = view.response.duration;
+      if (!Number.isSafeInteger(start) || start < 0 || (duration && start >= duration)) {
+        throw new DownloadError('Choose a start time within the video in whole seconds.');
+      }
+      gifLength = data.length ?? GIF_SECONDS;
+      if (!Number.isInteger(gifLength) || gifLength < 1 || gifLength > GIF_SECONDS) throw new DownloadError('Choose 1–15 seconds.');
+      if (start || !duration || duration > gifLength) {
+        section = { start, end: Math.min(start + gifLength, duration || Infinity) };
+      }
+    }
     url = view.url;
     metadata = view.metadata;
   } else {
@@ -448,7 +624,7 @@ async function prepareDownload(req, res) {
   }
   if (jobs.size >= MAX_JOBS) throw new DownloadError('The server is busy. Try again in a moment.', 503);
 
-  const job = { id: randomUUID() };
+  const job = { id: randomUUID(), token: data.token, progress: { stage: 'Preparing' } };
   jobs.set(job.id, job);
   const controller = new AbortController();
   const abort = () => { if (!res.writableFinished) controller.abort(); };
@@ -456,7 +632,7 @@ async function prepareDownload(req, res) {
 
   try {
     job.directory = await mkdtemp(join(tmpdir(), 'video-download-'));
-    const { stdout, output } = await runDownloader(job, url, controller.signal, option, metadata);
+    const { stdout, output } = await runDownloader(job, url, controller.signal, option, metadata, section);
     if (controller.signal.aborted) throw new DownloadError('Download canceled.', 499);
     const name = basename(stdout.trim().split('\n').at(-1));
     if (!name || !fileTypes[extname(name).toLowerCase()]) throw explainFailure(output);
@@ -467,9 +643,15 @@ async function prepareDownload(req, res) {
     });
     if (!file.size) throw new DownloadError('No downloadable video was found at this link.', 422);
     let saved = { source, bytes: file.size };
-    if (data.compress && fileTypes[extname(name).toLowerCase()].startsWith('video/')) {
+    if (option?.kind === 'gif') {
+      job.progress = { stage: 'Creating GIF' };
+      saved = await encodeGif(source, controller.signal, gifLength, data.gif);
+    } else if (data.compress && fileTypes[extname(name).toLowerCase()].startsWith('video/')) {
+      const bitrate = targetRate(data.target, duration);
       try {
         saved = await compressVideo(source, {
+          bitrate,
+          onTime: trackEncoding(job, duration),
           signal: controller.signal,
           onProcess: child => { job.child = child; },
         });
@@ -480,7 +662,7 @@ async function prepareDownload(req, res) {
       }
     }
     if (controller.signal.aborted) throw new DownloadError('Download canceled.', 499);
-    const fileName = await saveLocalFile(saved.source, basename(saved.source));
+    const fileName = await saveLocalFile(saved.source, renamed(basename(saved.source),data.name));
     json(res, 200, {
       fileName, folder: basename(downloadDirectory), bytes: saved.bytes,
       originalBytes: saved.originalBytes, compression: saved.compression,
@@ -507,15 +689,26 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader('Access-Control-Allow-Origin', origin);
     const path = new URL(req.url, 'http://localhost').pathname;
-    if (req.method === 'OPTIONS' && ['/api/info', '/api/download', '/api/estimate'].includes(path)) {
+    const routes = ['/api/health', '/api/info', '/api/download', '/api/estimate', '/api/progress', '/api/compress', '/api/preview'];
+    if (req.method === 'OPTIONS' && routes.includes(path)) {
       res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Job, X-Duration, X-Target, X-Name');
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
       res.setHeader('Access-Control-Max-Age', '600');
       res.writeHead(204);
       res.end();
-    } else if (req.method === 'POST' && ['/api/info', '/api/download', '/api/estimate'].includes(path)) {
-      if (path === '/api/info') await inspectVideo(req, res);
+    } else if (req.method === 'POST' && routes.includes(path)) {
+      if (path === '/api/health') {
+        await readJson(req);
+        json(res, 200, { missing: await checkTools() });
+      } else if (path === '/api/info') await inspectVideo(req, res);
+      else if (path === '/api/preview') await previewClip(req, res);
+      else if (path === '/api/compress') await compressLocal(req, res);
+      else if (path === '/api/progress') {
+        const { token } = await readJson(req);
+        const job = token && [...jobs.values()].find(item => item.token === token);
+        json(res, 200, job?.progress || {});
+      }
       else if (path === '/api/estimate') await estimateCompression(req, res);
       else await prepareDownload(req, res);
     } else {

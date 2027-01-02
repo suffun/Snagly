@@ -1,22 +1,27 @@
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { stat, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 
 // CRF 22 aims for high visual quality while preserving the original dimensions.
 // Audio is copied so compression introduces no additional audio loss.
-export async function compressVideo(source, { signal, onProcess = () => {} } = {}) {
+export async function compressVideo(source, { signal, onProcess = () => {}, onTime = () => {}, localFile = false, bitrate } = {}) {
   signal?.throwIfAborted();
   const originalBytes = (await stat(source)).size;
   const destination = join(dirname(source), `${basename(source, extname(source))}-compressed.mp4`);
   try {
     await new Promise((resolve, reject) => {
       const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', [
-        '-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-i', source,
-        '-map', '0:v:0', '-map', '0:a?', '-map_metadata', '0',
-        '-c:v', 'libx265', '-crf', '22', '-preset', 'medium',
+        '-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-progress', 'pipe:1',
+        ...(localFile ? ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm,avi'] : []), '-i', source,
+        '-map', '0:v:0', '-map', bitrate ? '0:a:0?' : '0:a?', '-map_metadata', '0',
+        '-c:v', 'libx265', ...(bitrate ? ['-b:v', String(bitrate)] : ['-crf','22']), '-preset', 'medium',
         '-x265-params', 'pools=4:frame-threads=2:log-level=error',
-        '-tag:v', 'hvc1', '-c:a', 'copy', '-movflags', '+faststart', destination,
-      ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
+        '-tag:v', 'hvc1', ...(bitrate ? ['-c:a','aac','-b:a','128k'] : ['-c:a','copy']), '-movflags', '+faststart', destination,
+      ], { stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
+      createInterface({ input: child.stdout }).on('line', line => {
+        if (line.startsWith('out_time_us=')) onTime(Number(line.slice(12)) / 1e6);
+      });
       onProcess(child);
       let errorOutput = '';
       const abort = () => {
