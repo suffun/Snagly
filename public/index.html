@@ -3,37 +3,356 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fafafa">
-  <meta name="description" content="Download a video from YouTube, X, Reddit, or Pinterest.">
-  <title>Video Downloader</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <meta name="theme-color" content="#c4ebff">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./crab.svg">
+  <script src="./studio.js" defer></script>
+  <title>Snagly — Video, GIF & audio downloader</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
 </head>
 <body>
-  <main>
-    <div class="download-panel">
-      <h1>Video downloader<span>.</span></h1>
-      <p class="platforms">YouTube, X (Twitter), Reddit &amp; Pinterest</p>
-      <form id="download-form">
-        <label class="sr-only" for="video-url">Video link</label>
-        <input id="video-url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link" required maxlength="2048" aria-describedby="status">
-        <button type="submit" id="view-button" disabled>
-          <span id="button-label">View</span>
-        </button>
-      </form>
-      <p id="status" role="status" aria-live="polite"></p>
-      <section id="results" class="results" aria-labelledby="video-title" hidden>
-        <div class="video-heading">
-          <h2 id="video-title"></h2>
-          <p id="video-duration"></p>
-        </div>
-        <div class="compression-option">
-          <label for="compress-video"><input id="compress-video" type="checkbox" aria-describedby="compression-note"> Reduce video file size</label>
-          <p id="compression-note">High-quality HEVC compression on your device. Keeps the resolution, with possible slight quality loss. Enable to estimate sizes from short local samples. Estimates can take a few minutes and final sizes may differ. Long videos can take hours to compress. Requires an HEVC-compatible player.</p>
-        </div>
-        <ul id="formats" class="formats" aria-label="Available formats"></ul>
-      </section>
+<header>
+  <a class="brand" href="./"><svg viewBox="0 0 60 40" aria-hidden="true">
+    <path fill="#ffcc60" d="M18 12Q24-3 37 3L43 10L30 7L20 13Z"/>
+    <path fill="#ff633f" d="M12 23Q-4 18 4 4L9 12L15 5Q21 14 14 19L18 21Q30 10 42 21L46 19Q39 14 45 5L51 12L56 4Q64 18 48 23L51 32Q30 40 9 32Z"/>
+    <g fill="white"><circle cx="23" cy="16" r="7"/><circle cx="37" cy="16" r="7"/></g>
+    <path d="M24 15v3m12-3v3M27 26q3 4 6 0"/>
+  </svg>Snagly</a>
+  <button id="recent">History</button>
+  <button id="theme" aria-label="Switch to night mode">☾</button>
+  <button id="help"><span>?</span> How it works</button>
+  <a href="https://github.com/suffun/Snagly" aria-label="Snagly on GitHub"><svg viewBox="0 0 24 24" width="24" fill="currentColor"><path d="M12 1A11 11 0 0 0 8.5 22.4c.5.1.7-.2.7-.5v-2c-3 .6-3.7-1.3-3.7-1.3-.5-1.3-1.3-1.6-1.3-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5-1.2-5-5.5 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.4.1-3 0 0 .9-.3 3 1.2a11 11 0 0 1 5.6 0c2.1-1.5 3-1.2 3-1.2.6 1.6.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.5 5.2-5 5.5.4.3.8 1 .8 2v3.1c0 .3.2.6.7.5A11 11 0 0 0 12 1"/></svg></a>
+</header>
+<main>
+  <div class="copy">
+    <h1>Drop a link.<br>Let <em>Snappy</em><br>handle it.</h1>
+    <p class="intro">Save videos, make GIFs and extract audio.</p>
+  </div>
+  <button id="snappy" aria-label="Play with Snappy the crab" title="Hi, I’m Snappy!">
+  <svg class="art" viewBox="0 -65 540 410" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <radialGradient id="coral" cx="40%" cy="22%" r="80%">
+        <stop stop-color="#ffab76"/><stop offset=".57" stop-color="#ff7551"/><stop offset="1" stop-color="#ea443c"/>
+      </radialGradient>
+      <path id="star" d="M0 -15 Q2 -2 12 0 Q2 2 0 15 Q-2 2 -12 0 Q-2 -2 0 -15Z" fill="#ffce42" stroke-width="2.5"/>
+      <g id="eye">
+        <ellipse rx="23" ry="29" fill="#fffdf5"/>
+        <g id="look"><ellipse class="pupil" cx="4" cy="5" rx="10" ry="15" fill="currentColor"/>
+        <circle cx="7" cy="-1" r="4" fill="white" stroke="none"/></g>
+      </g>
+      <g id="pad">
+        <rect x="-17" y="-28" width="30" height="60" rx="14" fill="#385650"/>
+        <rect x="-24" y="-22" width="18" height="46" rx="9" fill="#82e7bc"/>
+        <path d="M-17 -12v12" stroke="white" stroke-width="3"/>
+      </g>
+    </defs>
+    <circle class="sun" cx="316" cy="106" r="148" fill="#ffdf85" stroke="#fff2c3" stroke-width="10"/>
+    <g fill="white" stroke="none">
+      <path d="M362 48q4-20 32-19c12-63 90-52 94-6q35-3 39 25Z"/>
+      <path d="M7 42Q7 29 28 26C29-8 80-10 83 21Q110 18 114 42Z"/>
+    </g>
+    <path class="birds" d="M104 -25q14 -4 22 8q3 -13 17 -15M151 2q9 -2 14 5q2 -8 11 -10" stroke-width="3"/>
+    <path class="surf-wave" fill="#51cdeb" stroke="white" stroke-width="7" d="M30 277Q102 282 94 226Q135 271 192 255L360 233Q439 222 466 173Q473 201 455 217Q489 194 502 208Q466 217 476 229Q528 202 532 229Q494 227 458 275Q420 323 298 302Q154 338 30 277Z"/>
+    <g class="buddy" transform="translate(454 281) rotate(12)">
+      <path fill="#ff997e" d="M0-38Q6-38 12-12Q52-12 20 6Q40 47 0 21Q-40 47-20 6Q-52-12-12-12Q-6-38 0-38Z"/>
+      <path d="M-7 0v3M7 0v3m-10 6q3 4 6 0" stroke-width="3"/>
+    </g>
+    <g class="hammock">
+      <path d="M45 90Q276 487 501 72Q268 334 45 90" fill="#ae9aff"/>
+      <path d="M35 60l60 214m418-232-72 230" stroke="#72554c" stroke-width="16"/>
+      <path d="M154 218q114 85 216 -8" stroke="#ffc986" stroke-width="8"/>
+    </g>
+    <g id="surfer" class="rider" transform="rotate(-8 270 190)">
+    <path fill="#ffad36" d="M43 219Q171 204 475 235Q448 285 233 274Q68 265 43 219Z"/>
+    <path fill="#fffdf4" d="M43 219Q67 195 289 206Q425 210 475 235C445 275 82 275 43 219Z"/>
+    <path d="M62 218Q176 233 458 235" stroke="#ffb324" stroke-width="10"/>
+    <ellipse cx="258" cy="229" rx="110" ry="12" fill="#fb9960" stroke="none"/>
+    <path d="M190 187l-43 30M214 196l-30 34M325 190l45 30M302 199l26 34" stroke-width="22"/>
+    <path d="M190 187l-43 30M214 196l-30 34M325 190l45 30M302 199l26 34" stroke="#ff6743" stroke-width="14"/>
+    <use href="#star" x="60" y="119"/><use href="#star" x="384" y="53"/>
+    <use href="#star" transform="translate(181 38) scale(.72)"/>
+    <path d="M73 69q3 -18 16 -25M64 61l3 -13M465 93l13 -12M472 103l17 -3" stroke-width="3"/>
+    <g class="note" fill="currentColor" stroke-width="2">
+      <path d="M317 31l4 -24 23 8 -4 24 3 -18 -23 -8Z"/>
+      <ellipse cx="311" cy="32" rx="7" ry="5"/><ellipse cx="334" cy="40" rx="7" ry="5"/>
+    </g>
+    <path d="M191 184Q118 201 117 123L138 118Q143 170 194 159M343 168Q385 193 412 151L431 159Q413 219 346 197" fill="#ff744f"/>
+    <g class="claw">
+      <g class="ticket" transform="rotate(-14 121 84)">
+        <rect x="86" y="49" width="78" height="56" rx="13" fill="currentColor"/>
+        <rect x="86" y="44" width="78" height="56" rx="13" fill="#ae9aff"/>
+        <path d="M116 58l23 14 -23 14Z" fill="white" stroke-width="3"/>
+      </g>
+      <path d="M111 96C81 63 68 98 87 125C106 154 150 146 164 113C178 79 141 72 126 110Z" fill="url(#coral)"/>
+      <path d="M89 99q-1 8 5 14" stroke="#ffccb0" stroke-width="5"/>
+    </g>
+    <path d="M417 142C383 128 394 97 378 107C353 124 379 180 417 178C461 176 477 123 451 100C434 85 441 130 417 142Z" fill="url(#coral)"/>
+    <path d="M448 113q4 7 1 15" stroke="#ffccb0" stroke-width="5"/>
+    <path d="M185 146C162 11 330 -6 344 135" stroke-width="18"/>
+    <path d="M185 146C162 11 330 -6 344 135" stroke="#87e6bd" stroke-width="10"/>
+    <g class="outfits" stroke-width="4">
+      <g class="cap" transform="rotate(-12 235 51)">
+        <path d="M201 52Q208 -7 269 13Q293 20 293 55Z" fill="#3475ff"/>
+        <path d="M202 45Q137 50 163 59L290 55Z" fill="#82e7bc"/>
+        <circle cx="244" cy="8" r="5" fill="#ffcc48"/>
+        <path d="M224 35l6-11 7 11" stroke="white"/>
+      </g>
+      <g class="straw" transform="rotate(10 260 44)">
+        <path d="M209 42L221 5Q232 -4 253 6Q274 -4 289 4L304 42" fill="#ffce65"/>
+        <path d="M213 26L300 24L303 38H210Z" fill="#ff7851"/>
+        <ellipse cx="257" cy="42" rx="81" ry="9" fill="#ffe49b"/>
+      </g>
+      <g class="nightcap" transform="rotate(9 269 36)">
+        <path d="M209 46Q212 -33 297 -17L344 1L298 6L305 46Z" fill="#8164ec"/>
+        <rect x="201" y="34" width="113" height="20" rx="10" fill="#fff6dd"/>
+        <circle cx="343" cy="1" r="12" fill="#fff6dd"/>
+        <use href="#star" x="256" y="9"/>
+      </g>
+      <g class="flower">
+        <path d="M193 66C163 59 174 39 190 43C187 20 211 17 215 39C238 24 250 50 226 59C244 75 226 92 209 76C200 101 176 87 193 66Z" fill="#ff98c7"/>
+        <circle cx="207" cy="57" r="11" fill="#ffe676"/>
+      </g>
+    </g>
+    <g class="fishing">
+      <path d="M110 110Q75 -22 12 43" stroke-width="10"/>
+      <path d="M110 110Q75 -22 12 43" stroke="#ffbf57" stroke-width="4"/>
+      <path class="line" d="M12 43V265q0 15 12 5l1 -7" stroke-width="2"/>
+      <circle cx="12" cy="248" r="8" fill="#ff6b49"/>
+    </g>
+    <path d="M160 204C151 161 194 96 253 94C319 91 373 153 360 199Q265 242 160 204Z" fill="url(#coral)"/>
+    <path d="M181 201Q252 166 341 205" fill="#ffb574" stroke="none"/>
+    <use href="#pad" transform="translate(178 145) rotate(13)"/>
+    <use href="#pad" transform="translate(344 142) scale(-1 1) rotate(13)"/>
+    <path class="bandana" d="M174 183q87 38 171 -4l-1 18q-88 47-170 3l-30 11 11-18-14-11Z" fill="#ffc14d"/>
+    <g class="eyes"><use href="#eye" x="231" y="114"/><use href="#eye" x="287" y="110"/></g>
+    <g class="nap"><path d="M215 112q14 17 30 0m26-4q14 17 30 0" stroke-width="6"/>
+    <text x="346" y="61" fill="white" font-size="34" stroke-width="2">z Z</text></g>
+    <g class="pin" transform="translate(304 201) rotate(-10)" stroke-width="2.4">
+      <circle r="14" fill="#fff5c9"/>
+      <path class="winter" d="M0 -10V10M-9 -5L9 5M-9 5L9 -5M-3 -8L0 -5L3 -8M-3 8L0 5L3 8" stroke="#1676b8"/>
+      <path class="spring" d="M0 0C-16 -1 -6 -13 0 -5C6 -13 16 -1 5 1C13 9 1 13 0 5C-7 14 -14 1 0 0Z" fill="#ff86ae"/>
+      <g class="summer" stroke="#fa8b22"><circle r="5" fill="#ffcc36"/><path d="M0 -10v2M0 8v2M-10 0h2M8 0h2M6 6l1 1M-6 -6l-1 -1M6 -6l1 -1M-6 6l-1 1"/></g>
+      <path class="autumn" d="M-7 7Q-11 -6 8 -9Q10 9 -7 7L3 -3" fill="#ff8843"/>
+    </g>
+    <g class="shades" fill="#102f54" transform="rotate(-4 260 110)">
+      <path d="M200 100h120m-115 0q0 50 49 23l3-23m8 0 3 23q48 27 48-23"/>
+      <path stroke="white" d="M219 116l9-9m49 9 9-9"/>
+    </g>
+    <text class="confused" x="350" y="80" font-size="54" fill="#ffba34">?</text>
+    <path d="M246 152q15 24 30 -2" stroke-width="5"/>
+    <path d="M211 155l5 -6m3 7 5 -6m76 2 5 -6m3 6 5 -6" stroke="#bd392d" stroke-width="3"/>
+    <g fill="#ff8254">
+      <path d="M184 201c-1 -37 51 -35 50 0q-4 10 -13 3q-8 6 -16 0q-16 6 -21 -3Z"/>
+      <path d="M291 201c0 -36 52 -35 51 0q-4 10 -14 3q-9 6 -16 0q-15 6 -21 -3Z"/>
+    </g>
+    </g>
+    <path stroke="white" stroke-width="7" d="M130 278q75 30 135 9m17 -2 18 -2m48 -4q68 0 112 -38"/>
+    <use href="#star" x="89" y="288"/><use href="#star" x="436" y="294"/>
+    <g stroke="white" fill="#59ccea"><circle cx="58" cy="238" r="9"/><circle cx="38" cy="216" r="5"/><circle cx="504" cy="171" r="9"/></g>
+  </svg>
+  <span id="quip" hidden></span></button>
+  <div class="controls">
+  <nav class="actions" aria-label="Media tools">
+    <button id="download-mode" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</button>
+    <button id="choose"><svg viewBox="0 0 24 24"><path d="M3 3l7 7m-6 0h6V4m11 17-7-7m0 6v-6h6"/></svg>Compress</button>
+    <button id="studio-link"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="M10 9l5 3.5-5 3.5Z"/></svg>Create GIF</button>
+  </nav>
+  <form id="download-form">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
+    <input id="video-url" aria-label="Media link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link here" maxlength="2048" aria-describedby="status">
+    <button type="button" id="clear" aria-label="Clear link" hidden>×</button>
+    <button id="view-button"><span id="button-label">Paste</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3"/><rect x="8" y="2" width="8" height="5" rx="2"/></svg></button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="recovery" hidden>
+    <button id="retry-link">Retry link</button><button class="helper-help">Check local helper</button>
+  </div>
+  <div class="platforms" aria-label="Supported platforms">
+    <span><svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#ff6958" d="M2 12Q2 6 8 6H24Q30 6 30 12V22Q30 28 24 28H8Q2 28 2 22Z"/>
+      <rect x="2" y="4" width="28" height="21" rx="6" fill="#ff463e"/>
+      <path d="M13 9L22 15L13 20Z" fill="white"/><path stroke="white" d="M6 10Q6 7 10 7"/>
+    </svg>YouTube</span>
+    <span><svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#122746" d="M9 3H24Q29 3 29 9V22Q29 27 23 27H15L8 31V27Q3 27 3 21V9Q3 3 9 3Z"/>
+      <path stroke="white" d="M9 8H13L23 22H19ZM22 8L10 22"/>
+    </svg>X</span>
+    <span><svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="17" r="14" fill="#ff7737"/>
+      <path d="M16 11L19 4L25 5"/><circle cx="25" cy="5" r="2.5" fill="#ffdd89"/>
+      <path fill="white" d="M8 14C3 11 1 18 6 19C6 29 26 29 26 19C31 18 29 11 24 14Q16 8 8 14Z"/>
+      <path d="M12 17v1m8-1v1m-7 3q3 3 6 0"/>
+    </svg>Reddit</span>
+    <span><svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#fa4366" d="M16 31L11 26A12 12 0 1 1 21 26Z"/>
+      <path stroke="white" stroke-width="2.8" d="M12 24L16 12M11 18C5 7 24 3 22 15Q20 23 15 17"/>
+    </svg>Pinterest</span>
+  </div>
+  <div class="tools"><small class="hint">Or drop a video, GIF or photos here</small><button id="batch">Batch download ↗</button></div>
+  <input hidden type="file" id="compression-file" accept=".mp4,.mov,.mkv,.webm,.avi">
+  </div>
+  <section id="results" aria-label="Media options" hidden>
+    <div class="summary">
+      <img id="thumb" alt="" hidden referrerpolicy="no-referrer">
+      <video id="local-preview" controls muted playsinline hidden></video>
+      <div><h2 id="video-title"></h2><small id="video-duration"></small></div>
+      <button id="close-result" aria-label="Close results">×</button>
     </div>
-  </main>
+    <button id="playclip">▶ Preview clip</button><small id="clip-status" role="status"></small>
+    <fieldset id="options">
+      <div id="formats" role="group" aria-label="Download format"></div>
+      <div id="video-options">
+        <label>Quality <select id="quality"></select></label>
+        <small id="recommend"></small>
+        <label>Reduce video size <input id="compress-video" type="checkbox"></label>
+      </div>
+      <label id="convert" hidden>Convert to<select id="container"><option>MP4</option><option>WebM</option></select></label>
+      <details id="cut"><summary>Trim video</summary>
+        <div id="video-strip" class="strip" hidden>
+          <div class="selection"></div>
+          <input type="range" min="0" step=".1" id="video-in" aria-label="Trim start">
+          <input type="range" min="0" step=".1" id="video-out" aria-label="Trim end">
+        </div><label>From (seconds)<input id="cut-from" type="number" min="0" step="0.1" value="0"></label><label>To (seconds)<input id="cut-to" type="number" min="0" step="0.1" placeholder="End"></label></details>
+      <div id="target-box">
+        <div id="presets"><button>10 MB</button><button>25 MB</button><button>50 MB</button><button>Auto</button></div>
+        <label>Target size (MB)<input type="number" id="target" placeholder="Auto" min="0.01" max="8192" step="any"></label>
+        <small id="rate"></small>
+      </div>
+      <small id="note">HEVC keeps the resolution but may reduce quality. Long videos can take hours.</small>
+      <div id="trim" hidden>
+        <canvas id="frames" width="800" height="70" hidden></canvas>
+        <div id="timeline"><div></div></div>
+        <input type="range" id="scrub" aria-label="GIF start time" min="0">
+        <label>Start (seconds) <input id="start" type="number" min="0" required></label>
+        <label>Length (seconds) <input id="length" type="number" min="1" max="15" required></label>
+        <div class="settings">
+          <label>Speed<select id="speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <label>Long edge<select id="edge"><option>240</option><option>360</option><option selected>480</option><option>640</option></select></label>
+          <label>FPS<select id="fps"><option>8</option><option>12</option><option selected>15</option><option>20</option></select></label>
+        </div>
+        <small id="interval"></small>
+      </div>
+      <label>Filename<input id="rename" maxlength="80" placeholder="Original name"></label>
+      <p id="size" aria-live="polite"></p>
+      <small id="eta"></small>
+      <small id="processing"></small>
+      <button class="format-button" id="save"></button>
+    </fieldset>
+    <div id="meter" hidden>
+      <svg viewBox="0 0 540 340" aria-hidden="true"><use href="#surfer"/></svg>
+      <progress max="1" aria-label="Current stage"></progress>
+      <small id="stage"></small>
+    </div>
+    <button id="cancel" hidden>Cancel</button>
+    <div hidden id="compare">
+      <div class="split">
+        <video id="before" playsinline muted></video>
+        <video id="after" playsinline muted></video>
+        <span>Original</span><span>Result</span>
+        <input aria-label="Reveal original or result" id="reveal" type="range" min="0" max="100" value="50">
+      </div>
+      <div class="transport"><button id="sync">Play</button><input type="range" id="compare-time" step=".05" value="0" min="0" aria-label="Comparison playback position"></div>
+      <small id="savings"></small>
+      <a class="format-button" id="keep">Save result</a>
+      <button id="adjust-again">Adjust settings</button>
+    </div>
+    <p id="outcome" role="status"></p>
+    <button id="repair" class="helper-help" hidden>Check local helper</button>
+    <button id="edit-result" hidden>Edit this GIF ↗</button>
+  </section>
+</main>
+<svg class="sea" aria-hidden="true" viewBox="0 0 1440 180" preserveAspectRatio="none">
+  <path fill="#b3ecf5" d="M0 26C240 -69 492 159 785 69S1250 34 1440 0V180H0Z"/>
+  <path fill="#77d9ef" d="M0 42Q140 119 400 78T930 86T1440 37V180H0Z"/>
+  <path fill="#42bded" d="M0 123Q160 60 460 125T990 120T1440 109V180H0Z"/>
+  <path class="glints" fill="none" stroke="#fffbd9" stroke-width="5" stroke-linecap="round" d="M990 68h58m-77 12h31m10 0h66m-79 12h42m-74 14h32m18 0h47m-59 15h28"/>
+  <g class="shells" fill="#ffd1b9" stroke="#b85141" stroke-width="2.5" stroke-linejoin="round">
+    <path id="shell" d="M0 0q-16-9-7-17q1-10 10-6q8-8 13 1q10-3 9 8q8 7-9 15Z M6 0l-4-21M12 0l4-21"/>
+    <use href="#shell" transform="translate(196 103) rotate(-18)"/>
+    <use href="#shell" transform="translate(1300 136) rotate(14)"/>
+  </g>
+  <path stroke="white" stroke-width="5" stroke-linecap="round" opacity=".75" fill="none" d="M94 79l39 7m18 2 12 2m952 12q60 3 96 -5m-862 32 40 6m15 2 10 2M827 75l34 -7"/>
+</svg>
+<footer><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Your downloads stay on your device.</footer>
+<dialog>
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2>How it works</h2>
+  <button class="helper-help">Check local helper</button>
+  <div class="toolbar"><button id="sound" aria-pressed="false">Sounds off</button><button hidden id="install">Install Snagly</button></div>
+  <small>Press / to focus a link, G for GIF studio or C to compress. In the studio use Space to play and Ctrl or ⌘ + Z to undo.</small>
+  <p>Open a video to compress it or make a GIF in supported browsers. For social links, large outputs and unsupported codecs, start the local downloader with <code>npm start</code> in the <a href="https://github.com/suffun/Snagly">Snagly project</a>. Keep it running while you download.</p>
+  <p>Paste a supported post or video link and select View. Choose a video quality, MP3 or GIF, then select Download.</p>
+  <p>Use Preview clip to see the next 15 seconds starting at the selected time. GIFs loop silently for up to 15 seconds. For longer videos, choose where to start in seconds.</p>
+  <p>For a smaller video, enable Reduce video size. Long clips can take hours to encode and need an HEVC-compatible player.</p>
+</dialog>
+<dialog id="connection" aria-labelledby="connect-title">
+  <form method="dialog"><button aria-label="Close setup">×</button></form>
+  <h2 id="connect-title">Local helper</h2>
+  <p id="connection-status" role="status"></p>
+  <p>Social links and large MP4 exports use a small program on this device. It connects to the video platform and saves files locally.</p>
+  <ol>
+    <li>Follow the <a href="https://github.com/suffun/Snagly#run-locally" target="_blank" rel="noopener">desktop setup guide</a> once.</li>
+    <li>Run <code>npm start</code> in the Snagly folder and keep it open.</li>
+    <li>Allow local network access if your browser asks.</li>
+  </ol>
+  <p>On a phone without the helper, try a video or photos from your device in Create GIF.</p>
+  <button class="format-button" id="check-helper">Check again</button>
+</dialog>
+<dialog id="history-panel">
+  <form method="dialog"><button aria-label="Close history">×</button></form>
+  <h2>Recent downloads</h2>
+  <small>Last 10 filenames on this browser. Clearing the list keeps your files.</small>
+  <ol id="entries"></ol>
+  <button id="forget">Clear history</button>
+</dialog>
+<dialog id="batch-panel">
+  <form method="dialog"><button aria-label="Close batch">×</button></form>
+  <h2>Batch download</h2>
+  <button class="helper-help">Check local helper</button>
+  <p>Up to 10 links, one per line. Uses the local downloader.</p>
+  <textarea id="links" rows="5" aria-label="Video links" placeholder="Paste links here"></textarea>
+  <label>Format<select id="batch-kind"><option value="video">Best listed video</option><option value="audio">MP3</option><option value="gif">GIF · first 15s</option></select></label>
+  <ol id="queue" aria-live="polite"></ol>
+  <button id="run" class="format-button">Download all</button>
+  <button id="pause-queue" hidden>Pause after current</button>
+  <button id="stop" hidden>Cancel batch</button>
+</dialog>
+<dialog id="studio">
+  <form method="dialog"><button aria-label="Close GIF studio">×</button></form>
+  <h2>GIF studio</h2>
+  <p>Open an animated GIF, select photos in order, or pick a video to trim into a GIF.</p>
+  <button id="studio-open">＋ Choose files</button>
+  <input id="studio-files" type="file" multiple hidden accept=".gif,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.mkv,.avi">
+  <p id="studio-status" role="status"></p>
+  <div id="workspace" hidden>
+    <canvas id="stage-gif" tabindex="0" aria-label="Animated GIF preview"></canvas>
+    <div class="transport"><button id="pause">Pause</button><input id="seek-gif" type="range" min="1" aria-label="Frame"><output id="frame-counter"></output></div>
+    <fieldset id="adjust">
+      <div class="strip">
+        <canvas width="840" height="88" id="storyboard"></canvas>
+        <div class="selection"></div>
+        <input type="range" id="in-point" min="1" aria-label="First frame">
+        <input type="range" id="out-point" min="1" aria-label="Last frame">
+      </div>
+      <div class="toolbar">
+        <button id="undo">Undo</button><button id="redo">Redo</button><button id="rotate">↻ Rotate</button>
+        <select id="preset" aria-label="GIF presets"><option value="">Presets</option><option value="Square">Feed · 1:1</option><option value="Portrait">Story · 9:16</option><option value="Wide">Wide · 16:9</option><option value="Chat">Chat · 240px</option></select>
+      </div>
+      <div class="settings">
+        <label>First frame<input id="first" type="number" min="1" required></label>
+        <label>Last frame<input id="last" type="number" min="1" required></label>
+        <label>Speed<select id="tempo"><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        <label>Long edge<select id="pixels"><option>240</option><option>360</option><option selected>480</option><option>640</option></select></label>
+        <label>Playback<select id="direction"><option>Forward</option><option>Reverse</option><option>Bounce</option></select></label>
+        <label>Crop<select id="crop"><option>Original</option><option>Square</option><option>Portrait</option><option>Wide</option></select></label>
+      </div>
+      <label id="hold">Seconds per photo<input type="number" min=".1" step=".1" max="10" value=".5" required></label>
+      <label>Caption<input id="caption" maxlength="60" placeholder="Add text"></label>
+      <label>Save as<input id="gif-name" maxlength="80" value="Snagly"></label>
+    </fieldset>
+    <button class="format-button" id="export-gif">Save GIF</button>
+  </div>
+</dialog>
 </body>
 </html>
