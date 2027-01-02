@@ -4,11 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild media.js --bundle --minify --format=esm --outfile=public/media.bundle.js",
+    "prestart": "npm run build",
+    "pretest": "npm run build",
+    "test": "node --test",
+    "preweb": "npm run build",
+    "predev": "npm run build",
+    "predeploy": "npm run build",
+    "prepreview": "npm run build",
     "start": "node start.mjs",
     "dev": "node start.mjs --watch",
     "web": "node server.mjs",
     "client": "node client-downloader.mjs",
-    "check": "node --check server.mjs && node --check client-downloader.mjs && node --check compress-video.mjs && node --check start.mjs && node --check public/app.js",
+    "check": "node --check server.mjs && node --check client-downloader.mjs && node --check compress-video.mjs && node --check start.mjs && node --check public/app.js && node --check public/studio.js && node --check public/sw.js && node --check media.js",
     "deploy": "wrangler deploy",
     "preview": "wrangler dev"
   },
@@ -17,5 +25,12 @@
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.8",
+    "omggif": "^1.0.10"
   }
 }

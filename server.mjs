@@ -8,6 +8,13 @@ const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html; charset=utf-8'],
   ['/styles.css', 'styles.css', 'text/css; charset=utf-8'],
   ['/app.js', 'app.js', 'text/javascript; charset=utf-8'],
+  ['/studio.js', 'studio.js', 'text/javascript; charset=utf-8'],
+  ['/sw.js', 'sw.js', 'text/javascript; charset=utf-8'],
+  ['/manifest.webmanifest', 'manifest.webmanifest', 'application/manifest+json'],
+  ['/crab.svg', 'crab.svg', 'image/svg+xml'],
+  ['/media.bundle.js', 'media.bundle.js', 'text/javascript; charset=utf-8'],
+  ['/nunito.woff2', 'nunito.woff2', 'font/woff2'],
+  ['/nunito-license.txt', 'nunito-license.txt', 'text/plain'],
 ].map(async ([route, file, type]) => {
   const content = await readFile(new URL(`./public/${file}`, import.meta.url));
   const etag = `"${createHash('sha256').update(content).digest('hex')}"`;
@@ -16,7 +23,7 @@ const assets = new Map(await Promise.all([
 
 const server = createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; connect-src http://127.0.0.1:3001; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' https://*.ytimg.com https://*.twimg.com https://*.redd.it https://*.pinimg.com; media-src 'self' blob:; connect-src http://127.0.0.1:3001; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader('Referrer-Policy', 'no-referrer');
   const path = new URL(req.url, 'http://localhost').pathname;
   const asset = assets.get(path);
